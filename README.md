@@ -1,14 +1,39 @@
-Welcome to your new dbt project!
+# Jaffle Shop dbt practice project
 
-### Using the starter project
+This project targets Databricks using the `default` profile in
+`~/.dbt/profiles.yml`. Keep the Databricks token in that profile or an
+environment variable; do not commit credentials.
 
-Try running the following commands:
-- dbt build
+## Required source tables
 
+The project expects these tables to be available to the configured Databricks
+catalog:
 
-### Resources:
-- Learn more about dbt [in the docs](https://docs.getdbt.com/docs/introduction)
-- Check out [Discourse](https://discourse.getdbt.com/) for commonly asked questions and answers
-- Join the [chat](http://slack.getdbt.com/) on Slack for live discussions and support
-- Find [dbt events](https://events.getdbt.com) near you
-- Check out [the blog](https://blog.getdbt.com/) for the latest news on dbt's development and best practices
+- `raw.jaffle_shop.customers`
+- `raw.jaffle_shop.orders`
+- `raw.stripe.payments`
+
+The source definitions live in `models/sources.yml`. Staging models normalize
+the raw tables, and the customer and order models build on those staging
+relations.
+
+## Run the project
+
+From the project directory:
+
+```powershell
+dbt debug
+dbt parse
+dbt build
+```
+
+`dbt build` runs the models, data tests, and snapshot. To run only the snapshot:
+
+```powershell
+dbt snapshot
+```
+
+If the Databricks connection fails, confirm that the profile's `host`,
+`http_path`, and token match an active Databricks SQL Warehouse. The
+`http_path` must be copied from that warehouse's connection details (typically
+`/sql/1.0/warehouses/<warehouse-id>`).
