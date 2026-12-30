@@ -17,7 +17,24 @@ payments as (
 
 
 
--- Logical CTEs for transformation
+---------------------------
+order_totals as (
+    select 
+        order_id,
+        payment_status,
+        sum(payment_amount) as order_value_dollars
+    from payments
+    group by order_id, payment_status
+),
+
+
+
+
+
+
+
+
+---------------------------
 
 
 
