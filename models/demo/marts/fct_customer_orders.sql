@@ -60,32 +60,25 @@ customer_order_history as (
         customers.surname,
         customers.givenname,
         min(order_date) as first_order_date,
-        min(
-            case 
-                when orders.order_status NOT IN ('returned','return_pending') 
-                then order_date end) 
-            as first_non_returned_order_date,
-        max(
-            case 
-                when orders.order_status NOT IN ('returned','return_pending') 
-                then order_date end) 
-            as most_recent_non_returned_order_date,
+        min(valid_order_date) as first_non_returned_order_date,
+
+        max(valid_order_date) as most_recent_non_returned_order_date,
 
         COALESCE(max(user_order_seq),0) as order_count,
-        COALESCE(count(case when orders.order_status != 'returned' then 1 end),0) as non_returned_order_count,
+        COALESCE(count(case when orders.valid_order_date is not null then 1 end),0) as non_returned_order_count,
         sum(
             case 
-                when orders.order_status NOT IN ('returned','return_pending') 
+                when orders.valid_order_date is not null 
                 then c.payment_amount
                 else 0
             end) as total_lifetime_value,
         sum(case 
-            when orders.order_status NOT IN ('returned','return_pending') 
+            when orders.valid_order_date is not null
             then c.payment_amount
             else 0 
-            end)
+            end) 
             /
-            NULLIF(count(case when orders.order_status NOT IN ('returned','return_pending') then 1 end),0) 
+            NULLIF(count(case when orders.valid_order_date is not null then 1 end),0) 
             as avg_non_returned_order_value,
         array_agg(distinct orders.order_id) as order_ids
 
