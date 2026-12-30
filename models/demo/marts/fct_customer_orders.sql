@@ -42,6 +42,19 @@ orders as (
         from raw_orders
     ),
 
+payments as (
+        
+        select
+        id as payment_id,
+        orderid as order_id,
+        paymentmethod as payment_method,
+        status as payment_status,
+        ROUND(amount/100.0,2) as payment_amount,
+        created as payment_created_at
+
+        from raw_payments
+),
+
 
 customer_order_history as (
 
@@ -67,11 +80,12 @@ customer_order_history as (
         sum(
             case 
                 when orders.order_status NOT IN ('returned','return_pending') 
-                then ROUND(c.amount/100.0,2) else 0 end) 
-            as total_lifetime_value,
+                then c.payment_amount
+                else 0
+            end) as total_lifetime_value,
         sum(case 
             when orders.order_status NOT IN ('returned','return_pending') 
-            then ROUND(c.amount/100.0,2) 
+            then c.payment_amount
             else 0 
             end)
             /
@@ -84,10 +98,10 @@ customer_order_history as (
     join  customers
     on orders.customer_id = customers.customer_id
 
-    left outer join raw_payments c
-    on orders.order_id = c.orderid
+    left outer join payments c
+    on orders.order_id = c.order_id
 
-    where orders.order_status NOT IN ('pending') and c.status != 'fail'
+    where orders.order_status NOT IN ('pending') and c.payment_status != 'fail'
 
     group by customers.customer_id, customers.full_name, customers.surname, customers.givenname
 
@@ -106,9 +120,9 @@ select
     first_order_date,
     order_count,
     total_lifetime_value,
-    round(amount/100.0,2) as order_value_dollars,
+    payments.payment_amount as order_value_dollars, -- pay attention here while auditing
     orders.order_status,
-    payments.status as payment_status
+    payments.payment_status
 
 from orders as orders
 
@@ -118,10 +132,10 @@ on orders.customer_id = customers.customer_id
 join  customer_order_history
 on orders.customer_id = customer_order_history.customer_id
 
-left outer join raw_payments payments
-on orders.order_id = payments.id
+left outer join payments
+on orders.order_id = payments.order_id
 
-where payments.status != 'fail'
+where payments.payment_status != 'fail'
 
 group by all
 )
