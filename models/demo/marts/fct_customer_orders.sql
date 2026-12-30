@@ -29,14 +29,17 @@ customers as (
 -- Logical CTEs for transformation
 
 
-a as (
+orders as (
 
       select
         row_number() over 
         (partition by user_id order by order_date, id) 
         as user_order_seq,
-        *
-      from raw_orders
+        id as order_id,
+        user_id as customer_id,
+        order_date,
+        status as order_status      
+        from raw_orders
     ),
 
 
@@ -50,41 +53,41 @@ customer_order_history as (
         min(order_date) as first_order_date,
         min(
             case 
-                when a.status NOT IN ('returned','return_pending') 
+                when orders.order_status NOT IN ('returned','return_pending') 
                 then order_date end) 
             as first_non_returned_order_date,
         max(
             case 
-                when a.status NOT IN ('returned','return_pending') 
+                when orders.order_status NOT IN ('returned','return_pending') 
                 then order_date end) 
             as most_recent_non_returned_order_date,
 
         COALESCE(max(user_order_seq),0) as order_count,
-        COALESCE(count(case when a.status != 'returned' then 1 end),0) as non_returned_order_count,
+        COALESCE(count(case when orders.order_status != 'returned' then 1 end),0) as non_returned_order_count,
         sum(
             case 
-                when a.status NOT IN ('returned','return_pending') 
+                when orders.order_status NOT IN ('returned','return_pending') 
                 then ROUND(c.amount/100.0,2) else 0 end) 
             as total_lifetime_value,
         sum(case 
-            when a.status NOT IN ('returned','return_pending') 
+            when orders.order_status NOT IN ('returned','return_pending') 
             then ROUND(c.amount/100.0,2) 
             else 0 
             end)
             /
-            NULLIF(count(case when a.status NOT IN ('returned','return_pending') then 1 end),0) 
+            NULLIF(count(case when orders.order_status NOT IN ('returned','return_pending') then 1 end),0) 
             as avg_non_returned_order_value,
-        array_agg(distinct a.id) as order_ids
+        array_agg(distinct orders.order_id) as order_ids
 
-    from  a
+    from  orders
 
     join  customers
-    on a.user_id = customers.customer_id
+    on orders.customer_id = customers.customer_id
 
     left outer join raw_payments c
-    on a.id = c.orderid
+    on orders.order_id = c.orderid
 
-    where a.status NOT IN ('pending') and c.status != 'fail'
+    where orders.order_status NOT IN ('pending') and c.status != 'fail'
 
     group by customers.customer_id, customers.full_name, customers.surname, customers.givenname
 
@@ -96,27 +99,27 @@ final as (
 
 select
 
-    orders.id as order_id,
-    orders.user_id as customer_id,
+    orders.order_id,
+    orders.customer_id as customer_id,
     customers.surname,
     customers.givenname,
     first_order_date,
     order_count,
     total_lifetime_value,
     round(amount/100.0,2) as order_value_dollars,
-    orders.status as order_status,
+    orders.order_status,
     payments.status as payment_status
 
-from raw_orders as orders
+from orders as orders
 
 join  customers
-on orders.user_id = customers.customer_id
+on orders.customer_id = customers.customer_id
 
 join  customer_order_history
-on orders.user_id = customer_order_history.customer_id
+on orders.customer_id = customer_order_history.customer_id
 
 left outer join raw_payments payments
-on orders.id = payments.id
+on orders.order_id = payments.id
 
 where payments.status != 'fail'
 
