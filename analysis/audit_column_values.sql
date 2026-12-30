@@ -17,9 +17,9 @@
 {% endif %}
 
 ------------------------------------------------
--- order_value_dollars audit
+-- order_value_dollars audit -- this is now in my free databricks, in a notebook, but I will leave it here for posterity.  
 
-with legacy as (
+/*with legacy as (
     select 
         order_id, 
         order_value_dollars
@@ -44,3 +44,4 @@ on legacy.order_id = refactored.order_id
 and legacy.order_value_dollars = refactored.order_value_dollars
 where in_legacy != in_refactored
 order by order_id
+*/
