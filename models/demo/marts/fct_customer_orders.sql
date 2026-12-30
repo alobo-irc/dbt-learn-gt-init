@@ -12,6 +12,7 @@ orders as (
 
 payments as (
     select * from {{ ref('stg_payments') }}
+    where payment_status != 'fail'
 
 ),
 
@@ -27,7 +28,19 @@ order_totals as (
     group by order_id, payment_status
 ),
 
+order_values_joined as (
+    select
+        orders.order_id,
+        orders.customer_id,
+        orders.order_status,
+        order_totals.payment_status,
+        order_totals.order_value_dollars
+    from orders
 
+    left outer join order_totals
+    on orders.order_id = order_totals.order_id
+
+),
 
 
 
@@ -84,8 +97,6 @@ customer_order_history as (
     left outer join payments c
     on orders.order_id = c.order_id
 
-    where orders.order_status NOT IN ('pending') and c.payment_status != 'fail'
-
     group by customers.customer_id, customers.full_name, customers.surname, customers.givenname
 
 ),
@@ -118,7 +129,6 @@ on orders.customer_id = customer_order_history.customer_id
 left outer join payments
 on orders.order_id = payments.order_id
 
-where payments.payment_status != 'fail'
 
 group by all
 )
