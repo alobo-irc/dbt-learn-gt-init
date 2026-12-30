@@ -6,51 +6,9 @@ with customers as (
 ),
 
 orders as (
-    select * from {{ ref('stg_orders') }}
+    select * from {{ ref('int_orders') }}
 
 ),
-
-payments as (
-    select * from {{ ref('stg_payments') }}
-    where payment_status != 'fail'
-
-),
-
-
-
----------------------------
-order_totals as (
-    select 
-        order_id,
-        payment_status,
-        sum(payment_amount) as order_value_dollars
-    from payments
-    group by order_id, payment_status
-),
-
-order_values_joined as (
-    select
-        orders.order_id,
-        orders.customer_id,
-        orders.order_status,
-        order_totals.payment_status,
-        order_totals.order_value_dollars
-    from orders
-
-    left outer join order_totals
-    on orders.order_id = order_totals.order_id
-
-),
-
-
-
-
-
-
----------------------------
-
-
-
 
 customer_order_history as (
 
@@ -69,12 +27,12 @@ customer_order_history as (
         sum(
             case 
                 when orders.valid_order_date is not null 
-                then c.payment_amount
+                then orders.order_value_dollars
                 else 0
             end) as total_lifetime_value,
         sum(case 
             when orders.valid_order_date is not null
-            then c.payment_amount
+            then orders.order_value_dollars
             else 0 
             end) 
             /
@@ -86,9 +44,6 @@ customer_order_history as (
 
     join  customers
     on orders.customer_id = customers.customer_id
-
-    left outer join payments c
-    on orders.order_id = c.order_id
 
     group by customers.customer_id, customers.full_name, customers.surname, customers.givenname
 
@@ -107,9 +62,9 @@ select
     first_order_date,
     order_count,
     total_lifetime_value,
-    payments.payment_amount as order_value_dollars, -- pay attention here while auditing
+    orders.order_value_dollars, -- pay attention here while auditing
     orders.order_status,
-    payments.payment_status
+    orders.payment_status
 
 from orders as orders
 
@@ -118,9 +73,6 @@ on orders.customer_id = customers.customer_id
 
 join  customer_order_history
 on orders.customer_id = customer_order_history.customer_id
-
-left outer join payments
-on orders.order_id = payments.order_id
 
 
 group by all
